@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sunny ABC • حروفي</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #FFF8EC;
+      color: #2E294E;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+    }
+    .playful-card {
+      box-shadow: 0 5px 0 rgba(46, 41, 78, 0.12), 0 8px 18px rgba(46, 41, 78, 0.08);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .playful-card:active {
+      transform: scale(0.95);
+    }
+    .press-btn {
+      transition: transform 0.12s ease;
+    }
+    .press-btn:active {
+      transform: scale(0.94);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.86); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      50% { transform: translateX(8px); }
+      75% { transform: translateX(-4px); }
+    }
+    @keyframes bounceCelebrate {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+    .anim-pop { animation: popIn 0.22s ease-out; }
+    .anim-shake { animation: gentleShake 0.28s ease-in-out; }
+    .anim-bounce { animation: bounceCelebrate 0.35s ease-in-out; }
+    #trace-svg {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .hold-fill {
+      transition: width 0.15s linear;
+    }
+    .hold-fill.holding {
+      transition: width 1.2s linear;
+    }
+  </style>
+</head>
+<body class="bg-[#FFF8EC] text-[#2E294E] antialiased">
+  <div class="max-w-lg mx-auto min-h-screen flex flex-col relative pb-24">
+
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-20 bg-[#FFF8EC]/95 backdrop-blur px-4 pt-3 pb-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-11 h-11 rounded-full bg-[#FFC93C] border-[3px] border-white flex items-center justify-center text-2xl shadow-md shrink-0">
+            ☀️
+          </div>
+          <div class="min-w-0">
+            <h1 id="app-title" class="text-xl font-black leading-tight text-[#2E294E] truncate">Sunny ABC</h1>
+            <div class="inline-flex items-center gap-1 bg-white px-2.5 py-0.5 rounded-full border border-[#F2E5CF] text-xs font-bold text-[#635D80]">
+              <span>⭐</span>
+              <span id="top-progress">0/26</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Instant EN / ع Toggle -->
+          <div class="flex bg-white p-1 rounded-full border-2 border-[#F2E5CF] shadow-sm">
+            <button id="lang-en" onclick="setLanguage('en')" class="px-3.5 py-1.5 rounded-full text-sm font-black transition-colors cursor-pointer">EN</button>
+            <button id="lang-ar" onclick="setLanguage('ar')" class="px-3.5 py-1.5 rounded-full text-base font-black leading-none transition-colors cursor-pointer">ع</button>
+          </div>
+
+          <!-- Hold-to-Open Parent Settings -->
+          <button
+            id="settings-btn"
+            aria-label="Hold for Settings"
+            class="relative w-11 h-11 rounded-full bg-white border-2 border-[#F2E5CF] flex items-center justify-center text-xl overflow-hidden shadow-sm cursor-pointer select-none"
+          >
+            <div id="settings-hold-fill" class="hold-fill absolute left-0 top-0 bottom-0 bg-[#FFC93C]/80 w-0 pointer-events-none"></div>
+            <span class="relative z-10 pointer-events-none">⚙️</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Hold hint tooltip -->
+      <div id="hold-hint" class="hidden absolute right-4 top-16 bg-[#2E294E] text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg z-30">
+        🔒 <span id="hold-hint-text">Hold for Settings</span>
+      </div>
+    </header>
+
+    <!-- Main Screen Content -->
+    <main class="flex-1 px-4 pt-2">
+      <!-- EXPLORE VIEW -->
+      <section id="view-explore" class="space-y-3">
+        <p id="explore-subtitle" class="text-center text-sm font-bold text-[#635D80]">Tap a letter to hear &amp; learn!</p>
+        <div id="explore-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-3 pb-4"></div>
+      </section>
+
+      <!-- TRACE VIEW -->
+      <section id="view-trace" class="hidden flex flex-col items-center gap-3.5 pb-4">
+        <div class="w-full max-w-md flex items-center justify-between bg-white rounded-3xl px-3 py-2.5 border-2 border-[#F2E5CF] shadow-sm">
+          <button onclick="traceStep(-1)" class="press-btn w-12 h-12 rounded-full bg-[#FCEFD8] text-xl font-black text-[#2E294E] flex items-center justify-center cursor-pointer">◀</button>
+          <button onclick="speakCurrentTrace()" class="flex-1 text-center px-2 cursor-pointer">
+            <div class="flex items-center justify-center gap-2">
+              <span id="trace-emoji" class="text-3xl">🍎</span>
+              <span id="trace-letter-label" class="text-3xl font-black">Aa</span>
+              <span id="trace-done-star" class="hidden text-xl">⭐</span>
+            </div>
+            <p id="trace-hint" class="text-xs font-bold text-[#635D80] mt-0.5">Draw over the big letter with your finger!</p>
+          </button>
+          <button onclick="traceStep(1)" class="press-btn w-12 h-12 rounded-full bg-[#FCEFD8] text-xl font-black text-[#2E294E] flex items-center justify-center cursor-pointer">▶</button>
+        </div>
+
+        <div id="trace-canvas-wrap" class="relative bg-white rounded-[32px] border-[5px] shadow-md overflow-hidden w-full max-w-[340px] aspect-square">
+          <svg id="trace-svg" viewBox="0 0 320 320" class="w-full h-full block cursor-crosshair">
+            <text id="trace-guide-text" x="160" y="232" text-anchor="middle" font-size="220" font-weight="900" stroke-width="4" stroke-dasharray="10,10" opacity="0.78">A</text>
+            <g id="trace-strokes"></g>
+            <path id="trace-active-path" fill="none" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="" />
+          </svg>
+          <div id="trace-celebrate" class="hidden pointer-events-none absolute top-3 left-0 right-0 flex flex-col items-center anim-pop">
+            <div class="text-2xl">🎉 ⭐ 🎉</div>
+            <div id="trace-celebrate-text" class="mt-1 bg-[#FFC93C] text-[#2E294E] text-base font-black px-4 py-1 rounded-full shadow">Yay! Done</div>
+          </div>
+        </div>
+
+        <!-- Brush Color Swatches -->
+        <div id="trace-swatches" class="flex items-center justify-center gap-3 bg-white px-4 py-2.5 rounded-full border-2 border-[#F2E5CF] shadow-sm"></div>
+
+        <!-- Actions -->
+        <div class="flex items-center justify-center gap-2.5 w-full max-w-md">
+          <button onclick="traceUndo()" class="press-btn bg-white border-2 border-[#F2E5CF] border-b-4 rounded-full px-4 py-3 text-sm font-extrabold text-[#2E294E] cursor-pointer">
+            ↩ <span id="btn-undo-label">Undo</span>
+          </button>
+          <button onclick="traceClear()" class="press-btn bg-white border-2 border-[#F2E5CF] border-b-4 rounded-full px-4 py-3 text-sm font-extrabold text-[#2E294E] cursor-pointer">
+            🧹 <span id="btn-clear-label">Clear</span>
+          </button>
+          <button onclick="traceComplete()" class="press-btn flex-1 bg-[#3ED598] border-b-4 border-[#23B278] text-white rounded-full px-5 py-3 text-base font-black cursor-pointer">
+            ⭐ <span id="btn-done-label">Yay! Done</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- QUIZ VIEW -->
+      <section id="view-quiz" class="hidden flex flex-col items-center gap-4 pb-4">
+        <div class="w-full max-w-md flex items-center justify-between">
+          <h2 id="quiz-title" class="text-2xl font-black text-[#2E294E]">Find the Letter!</h2>
+          <div class="bg-[#FFC93C] border-2 border-white px-3.5 py-1 rounded-full text-sm font-black text-[#2E294E] shadow-sm">
+            🏆 <span id="quiz-streak">0</span>
+          </div>
+        </div>
+
+        <button onclick="speakQuizPrompt()" class="press-btn w-full max-w-md bg-[#4CC9F0] border-b-[6px] border-[#26A2D1] text-white rounded-[32px] py-4 px-6 flex items-center justify-center gap-3 shadow-md cursor-pointer">
+          <span class="text-3xl">🔊</span>
+          <span id="quiz-listen-label" class="text-xl font-black">Tap to Listen</span>
+        </button>
+
+        <div class="min-h-[38px] flex items-center justify-center">
+          <div id="quiz-feedback" class="hidden px-5 py-1.5 rounded-full text-base font-extrabold text-[#2E294E]"></div>
+        </div>
+
+        <div id="quiz-grid" class="w-full max-w-md grid grid-cols-2 gap-3.5"></div>
+
+        <button id="quiz-next-btn" onclick="nextQuizRound()" class="press-btn w-full max-w-md bg-white border-2 border-[#F2E5CF] border-b-4 rounded-full py-3.5 text-lg font-black text-[#635D80] cursor-pointer">
+          <span id="quiz-next-label">Next Letter</span> ▶
+        </button>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 z-20 px-3 pb-3 pt-1.5 bg-gradient-to-t from-[#FFF8EC] via-[#FFF8EC] to-transparent">
+      <div class="max-w-lg mx-auto bg-white rounded-[30px] p-1.5 border-2 border-[#F2E5CF] shadow-lg flex gap-1.5">
+        <button data-tab="explore" onclick="switchTab('explore')" class="tab-btn press-btn flex-1 py-3 rounded-[22px] flex items-center justify-center gap-1.5 font-black text-base cursor-pointer">
+          <span class="text-xl">🔤</span><span id="tab-explore-label">Explore</span>
+        </button>
+        <button data-tab="trace" onclick="switchTab('trace')" class="tab-btn press-btn flex-1 py-3 rounded-[22px] flex items-center justify-center gap-1.5 font-black text-base cursor-pointer">
+          <span class="text-xl">✏️</span><span id="tab-trace-label">Trace</span>
+        </button>
+        <button data-tab="quiz" onclick="switchTab('quiz')" class="tab-btn press-btn flex-1 py-3 rounded-[22px] flex items-center justify-center gap-1.5 font-black text-base cursor-pointer">
+          <span class="text-xl">🎮</span><span id="tab-quiz-label">Quiz</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Letter Detail Modal -->
+  <div id="letter-modal" class="hidden fixed inset-0 z-40 bg-[#2E294E]/50 flex items-center justify-center p-4">
+    <div id="letter-modal-card" class="anim-pop relative w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-[36px] border-[5px] p-5 shadow-2xl flex flex-col items-center">
+      <button onclick="closeLetterModal()" class="press-btn absolute top-3 right-3 w-10 h-10 rounded-full bg-white border-2 border-[#F2E5CF] text-lg font-black text-[#2E294E] flex items-center justify-center cursor-pointer">✕</button>
+
+      <button onclick="speakModalLetter()" class="press-btn flex flex-col items-center w-full cursor-pointer mt-1">
+        <div id="modal-letter" class="text-[88px] font-black leading-none py-1">Aa</div>
+        <div class="w-28 h-28 rounded-full bg-white border-4 border-white shadow-md flex items-center justify-center my-2">
+          <span id="modal-emoji" class="text-6xl">🍎</span>
+        </div>
+        <div id="modal-word" class="text-3xl font-black text-[#2E294E] mt-1">Apple</div>
+      </button>
+
+      <button id="modal-hear-btn" onclick="speakModalLetter()" class="press-btn mt-4 px-7 py-3 rounded-full text-white text-lg font-black shadow-md flex items-center gap-2 cursor-pointer">
+        <span>🔊</span><span id="modal-hear-label">Hear It</span>
+      </button>
+
+      <!-- Arabic Vowels Section -->
+      <div id="modal-vowels-wrap" class="hidden w-full mt-4">
+        <div id="modal-vowels-title" class="text-center text-xs font-extrabold uppercase tracking-wide text-[#635D80] mb-2">Vowel Sounds</div>
+        <div id="modal-vowels-row" class="grid grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- Prev / Trace / Next -->
+      <div class="flex items-center justify-between gap-2.5 w-full mt-5">
+        <button onclick="stepModalLetter(-1)" class="press-btn w-14 h-14 rounded-full bg-white border-2 border-[#F2E5CF] text-xl font-black text-[#2E294E] flex items-center justify-center cursor-pointer">◀</button>
+        <button onclick="traceFromModal()" class="press-btn flex-1 h-14 rounded-full bg-[#FFC93C] border-b-4 border-[#E5A615] text-[#2E294E] text-lg font-black flex items-center justify-center gap-1.5 cursor-pointer">
+          <span>✏️</span><span id="modal-trace-label">Trace It</span>
+        </button>
+        <button onclick="stepModalLetter(1)" class="press-btn w-14 h-14 rounded-full bg-white border-2 border-[#F2E5CF] text-xl font-black text-[#2E294E] flex items-center justify-center cursor-pointer">▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Parent Settings Modal -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-[#2E294E]/50 flex items-center justify-center p-4">
+    <div class="anim-pop w-full max-w-sm bg-[#FFF8EC] rounded-[32px] border-[3px] border-[#F2E5CF] p-5 shadow-2xl space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-black text-[#2E294E]">🔒 <span id="settings-title">Parent Settings</span></h3>
+        <button onclick="closeSettings()" class="press-btn w-9 h-9 rounded-full bg-white border-2 border-[#F2E5CF] font-black cursor-pointer">✕</button>
+      </div>
+
+      <label class="flex items-center justify-between bg-white rounded-2xl px-4 py-3 border-2 border-[#F2E5CF] cursor-pointer">
+        <span class="font-extrabold text-[#2E294E] text-sm">🔊 <span id="settings-sound-label">Sound Effects &amp; Voice</span></span>
+        <input id="toggle-sound" type="checkbox" class="w-5 h-5 accent-[#3ED598]" onchange="toggleSound(this.checked)" />
+      </label>
+
+      <label class="flex items-center justify-between bg-white rounded-2xl px-4 py-3 border-2 border-[#F2E5CF] cursor-pointer">
+        <span class="font-extrabold text-[#2E294E] text-sm">🐢 <span id="settings-slow-label">Slower Voice for Toddlers</span></span>
+        <input id="toggle-slow" type="checkbox" class="w-5 h-5 accent-[#4CC9F0]" onchange="toggleSlow(this.checked)" />
+      </label>
+
+      <div class="text-xs font-extrabold uppercase tracking-wide text-[#635D80] pt-1" id="settings-progress-label">Learning Progress</div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="bg-[#E6F7FD] rounded-2xl p-3 text-center border-2 border-white">
+          <div id="stat-en-title" class="text-xs font-extrabold text-[#635D80]">English Letters</div>
+          <div id="stat-en-exp" class="text-xl font-black text-[#2E294E] mt-0.5">⭐ 0/26</div>
+          <div id="stat-en-tr" class="text-xs font-bold text-[#635D80]">✏️ 0/26</div>
+        </div>
+        <div class="bg-[#E5FAF1] rounded-2xl p-3 text-center border-2 border-white">
+          <div id="stat-ar-title" class="text-xs font-extrabold text-[#635D80]">Arabic Letters</div>
+          <div id="stat-ar-exp" class="text-xl font-black text-[#2E294E] mt-0.5">⭐ 0/28</div>
+          <div id="stat-ar-tr" class="text-xs font-bold text-[#635D80]">✏️ 0/28</div>
+        </div>
+      </div>
+
+      <button id="reset-btn" onclick="resetProgress()" class="press-btn w-full bg-white border-2 border-[#E55050] text-[#E55050] rounded-full py-2.5 text-sm font-black cursor-pointer">
+        🗑️ <span id="settings-reset-label">Reset Progress</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const PALETTE = [
+      { color: '#FF7062', tint: '#FFEAE7' },
+      { color: '#4CC9F0', tint: '#E6F7FD' },
+      { color: '#3ED598', tint: '#E5FAF1' },
+      { color: '#FF9F43', tint: '#FFF1E3' },
+      { color: '#9B72FF', tint: '#F1EBFF' },
+      { color: '#FF6B9D', tint: '#FFEBF2' },
+      { color: '#FFC93C', tint: '#FFF7DF' },
+    ];
+    const TRACE_COLORS = ['#FF7062', '#4CC9F0', '#3ED598', '#9B72FF', '#FF9F43', '#2E294E'];
+
+    const RAW_EN = [
+      ['A', 'Apple', '🍎'], ['B', 'Ball', '⚽'], ['C', 'Cat', '🐱'], ['D', 'Duck', '🦆'],
+      ['E', 'Elephant', '🐘'], ['F', 'Fish', '🐟'], ['G', 'Grapes', '🍇'], ['H', 'House', '🏠'],
+      ['I', 'Ice Cream', '🍦'], ['J', 'Juice', '🧃'], ['K', 'Kite', '🪁'], ['L', 'Lion', '🦁'],
+      ['M', 'Moon', '🌙'], ['N', 'Nest', '🪺'], ['O', 'Orange', '🍊'], ['P', 'Penguin', '🐧'],
+      ['Q', 'Queen', '👑'], ['R', 'Rainbow', '🌈'], ['S', 'Sun', '☀️'], ['T', 'Turtle', '🐢'],
+      ['U', 'Umbrella', '☂️'], ['V', 'Violin', '🎻'], ['W', 'Whale', '🐳'], ['X', 'Xylophone', '🎼'],
+      ['Y', 'Yo-yo', '🪀'], ['Z', 'Zebra', '🦓']
+    ];
+
+    const RAW_AR = [
+      ['أ', 'أَلِف', 'أَسَد', '🦁', 'أَ', 'إِ', 'أُ'],
+      ['ب', 'بَاء', 'بَطَّة', '🦆', 'بَ', 'بِ', 'بُ'],
+      ['ت', 'تَاء', 'تُفَّاح', '🍎', 'تَ', 'تِ', 'تُ'],
+      ['ث', 'ثَاء', 'ثَعْلَب', '🦊', 'ثَ', 'ثِ', 'ثُ'],
+      ['ج', 'جِيم', 'جَمَل', '🐫', 'جَ', 'جِ', 'جُ'],
+      ['ح', 'حَاء', 'حُوت', '🐳', 'حَ', 'حِ', 'حُ'],
+      ['خ', 'خَاء', 'خَرُوف', '🐑', 'خَ', 'خِ', 'خُ'],
+      ['د', 'دَال', 'دُبّ', '🐻', 'دَ', 'دِ', 'دُ'],
+      ['ذ', 'ذَال', 'ذُرَة', '🌽', 'ذَ', 'ذِ', 'ذُ'],
+      ['ر', 'رَاء', 'رُمَّان', '🫐', 'رَ', 'رِ', 'رُ'],
+      ['ز', 'زَاي', 'زَرَافَة', '🦒', 'زَ', 'زِ', 'زُ'],
+      ['س', 'سِين', 'سَمَكَة', '🐟', 'سَ', 'سِ', 'سُ'],
+      ['ش', 'شِين', 'شَمْس', '☀️', 'شَ', 'شِ', 'شُ'],
+      ['ص', 'صَاد', 'صَقْر', '🦅', 'صَ', 'صِ', 'صُ'],
+      ['ض', 'ضَاد', 'ضِفْدَع', '🐸', 'ضَ', 'ضِ', 'ضُ'],
+      ['ط', 'طَاء', 'طَائِر', '🐦', 'طَ', 'طِ', 'طُ'],
+      ['ظ', 'ظَاء', 'ظَرْف', '✉️', 'ظَ', 'ظِ', 'ظُ'],
+      ['ع', 'عَيْن', 'عِنَب', '🍇', 'عَ', 'عِ', 'عُ'],
+      ['غ', 'غَيْن', 'غَزَال', '🦌', 'غَ', 'غِ', 'غُ'],
+      ['ف', 'فَاء', 'فِيل', '🐘', 'فَ', 'فِ', 'فُ'],
+      ['ق', 'قَاف', 'قَمَر', '🌙', 'قَ', 'قِ', 'قُ'],
+      ['ك', 'كَاف', 'كُرَة', '⚽', 'كَ', 'كِ', 'كُ'],
+      ['ل', 'لَام', 'لَيْمُون', '🍋', 'لَ', 'لِ', 'لُ'],
+      ['م', 'مِيم', 'مَوْز', '🍌', 'مَ', 'مِ', 'مُ'],
+      ['ن', 'نُون', 'نَجْمَة', '⭐', 'نَ', 'نِ', 'نُ'],
+      ['ه', 'هَاء', 'هِلَال', '🌙', 'هَ', 'هِ', 'هُ'],
+      ['و', 'وَاو', 'وَرْدَة', '🌹', 'وَ', 'وِ', 'وُ'],
+      ['ي', 'يَاء', 'يَد', '✋', 'يَ', 'يِ', 'يُ']
+    ];
+
+    const ENGLISH = RAW_EN.map(([ch, word, emoji], i) => ({
+      id: `en-${ch}`,
+      lang: 'en',
+      display: ch + ch.toLowerCase(),
+      traceChar: ch,
+      speakName: ch,
+      word,
+      speakWord: `${ch}. ${word}`,
+      emoji,
+      ...PALETTE[i % PALETTE.length]
+    }));
+
+    const ARABIC = RAW_AR.map(([ch, name, word, emoji, fatha, kasra, damma], i) => ({
+      id: `ar-${ch}`,
+      lang: 'ar',
+      display: ch,
+      traceChar: ch,
+      speakName: name,
+      word,
+      speakWord: `${name}، ${word}`,
+      emoji,
+      vowels: [
+        { labelEn: 'Fatha', labelAr: 'فَتْحَة', syllable: ch + '\u064E', speak: fatha, color: '#FF7062' },
+        { labelEn: 'Kasra', labelAr: 'كَسْرَة', syllable: ch + '\u0650', speak: kasra, color: '#4CC9F0' },
+        { labelEn: 'Damma', labelAr: 'ضَمَّة', syllable: ch + '\u064F', speak: damma, color: '#9B72FF' },
+      ],
+      ...PALETTE[i % PALETTE.length]
+    }));
+
+    const STRINGS = {
+      en: {
+        appTitle: 'Sunny ABC', tabExplore: 'Explore', tabTrace: 'Trace', tabQuiz: 'Quiz',
+        exploreSubtitle: 'Tap a letter to hear & learn!', hearIt: 'Hear It', vowelsTitle: 'Vowel Sounds',
+        traceIt: 'Trace It', traceHint: 'Draw over the big letter with your finger!',
+        undo: 'Undo', clear: 'Clear', done: 'Yay! Done', tracedPraise: 'Great job! You traced',
+        quizTitle: 'Find the Letter!', listenAgain: 'Tap to Listen', quizRight: 'Awesome! That is',
+        quizTryAgain: 'Almost! Try again!', nextQuestion: 'Next Letter', quizPrompt: 'Find the letter',
+        holdSettings: 'Hold for Settings', settingsTitle: 'Parent Settings',
+        soundLabel: 'Sound Effects & Voice', slowLabel: 'Slower Voice for Toddlers',
+        progressLabel: 'Learning Progress', enProg: 'English Letters', arProg: 'Arabic Letters',
+        reset: 'Reset Progress', resetDone: 'Progress cleared!', traced: 'Traced'
+      },
+      ar: {
+        appTitle: 'حروفي', tabExplore: 'تعلّم', tabTrace: 'ارسم', tabQuiz: 'العب',
+        exploreSubtitle: 'اضغط على الحرف لتسمعه!', hearIt: 'اسمع', vowelsTitle: 'الحركات',
+        traceIt: 'ارسمه', traceHint: 'اتبع الحرف الكبير بإصبعك!',
+        undo: 'تراجع', clear: 'مسح', done: 'أحسنت!', tracedPraise: 'رائع! رسمت حرف',
+        quizTitle: 'أين الحرف؟', listenAgain: 'اسمع الصوت', quizRight: 'ممتاز! هذا حرف',
+        quizTryAgain: 'حاول مرة أخرى!', nextQuestion: 'الحرف التالي', quizPrompt: 'أين حرف',
+        holdSettings: 'اضغط مطوّلاً للإعدادات', settingsTitle: 'إعدادات الأهل',
+        soundLabel: 'الصوت والنطق', slowLabel: 'نطق أبطأ للصغار',
+        progressLabel: 'التقدّم', enProg: 'الحروف الإنجليزية', arProg: 'الحروف العربية',
+        reset: 'إعادة التقدّم', resetDone: 'تم مسح التقدّم!', traced: 'رسم'
+      }
+    };
+
+    const STORAGE_KEY = 'sunny_abc_html_v1';
+    const DEFAULT_STATE = {
+      language: 'en', soundEnabled: true, slowSpeech: true,
+      exploredEn: [], exploredAr: [], tracedEn: [], tracedAr: []
+    };
+
+    let state = { ...DEFAULT_STATE };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved) state = { ...DEFAULT_STATE, ...saved };
+    } catch {}
+
+    let activeTab = 'explore';
+    let modalIndex = null;
+    let traceIndex = 0;
+    let brushColor = TRACE_COLORS[0];
+    let strokes = [];
+    let activePath = '';
+    let isDrawing = false;
+
+    let quizRound = null;
+    let quizStatus = 'idle';
+    let quizStreak = 0;
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    }
+
+    function getLetters() {
+      return state.language === 'ar' ? ARABIC : ENGLISH;
+    }
+
+    function speak(text, langOverride, pitch = 1.08) {
+      if (!state.soundEnabled || !text || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = (langOverride || state.language) === 'ar' ? 'ar-SA' : 'en-US';
+        u.rate = state.slowSpeech ? 0.68 : 0.85;
+        u.pitch = pitch;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    function markExplored(id) {
+      const key = id.startsWith('ar-') ? 'exploredAr' : 'exploredEn';
+      if (!state[key].includes(id)) {
+        state[key].push(id);
+        saveState();
+        updateHeaderStats();
+      }
+    }
+
+    function markTraced(id) {
+      const eKey = id.startsWith('ar-') ? 'exploredAr' : 'exploredEn';
+      const tKey = id.startsWith('ar-') ? 'tracedAr' : 'tracedEn';
+      if (!state[eKey].includes(id)) state[eKey].push(id);
+      if (!state[tKey].includes(id)) state[tKey].push(id);
+      saveState();
+      updateHeaderStats();
+    }
+
+    function updateHeaderStats() {
+      const list = getLetters();
+      const explored = state.language === 'ar' ? state.exploredAr : state.exploredEn;
+      document.getElementById('top-progress').textContent = `${explored.length}/${list.length}`;
+      document.getElementById('stat-en-exp').textContent = `⭐ ${state.exploredEn.length}/${ENGLISH.length}`;
+      document.getElementById('stat-en-tr').textContent = `✏️ ${state.tracedEn.length}/${ENGLISH.length}`;
+      document.getElementById('stat-ar-exp').textContent = `⭐ ${state.exploredAr.length}/${ARABIC.length}`;
+      document.getElementById('stat-ar-tr').textContent = `✏️ ${state.tracedAr.length}/${ARABIC.length}`;
+    }
+
+    function applyStrings() {
+      const s = STRINGS[state.language];
+      document.getElementById('app-title').textContent = s.appTitle;
+      document.getElementById('explore-subtitle').textContent = s.exploreSubtitle;
+      document.getElementById('tab-explore-label').textContent = s.tabExplore;
+      document.getElementById('tab-trace-label').textContent = s.tabTrace;
+      document.getElementById('tab-quiz-label').textContent = s.tabQuiz;
+      document.getElementById('modal-hear-label').textContent = s.hearIt;
+      document.getElementById('modal-vowels-title').textContent = s.vowelsTitle;
+      document.getElementById('modal-trace-label').textContent = s.traceIt;
+      document.getElementById('trace-hint').textContent = s.traceHint;
+      document.getElementById('btn-undo-label').textContent = s.undo;
+      document.getElementById('btn-clear-label').textContent = s.clear;
+      document.getElementById('btn-done-label').textContent = s.done;
+      document.getElementById('trace-celebrate-text').textContent = s.done;
+      document.getElementById('quiz-title').textContent = s.quizTitle;
+      document.getElementById('quiz-listen-label').textContent = s.listenAgain;
+      document.getElementById('quiz-next-label').textContent = s.nextQuestion;
+      document.getElementById('hold-hint-text').textContent = s.holdSettings;
+      document.getElementById('settings-title').textContent = s.settingsTitle;
+      document.getElementById('settings-sound-label').textContent = s.soundLabel;
+      document.getElementById('settings-slow-label').textContent = s.slowLabel;
+      document.getElementById('settings-progress-label').textContent = s.progressLabel;
+      document.getElementById('stat-en-title').textContent = s.enProg;
+      document.getElementById('stat-ar-title').textContent = s.arProg;
+      document.getElementById('settings-reset-label').textContent = s.reset;
+
+      const enBtn = document.getElementById('lang-en');
+      const arBtn = document.getElementById('lang-ar');
+      enBtn.className = 'px-3.5 py-1.5 rounded-full text-sm font-black transition-colors cursor-pointer ' +
+        (state.language === 'en' ? 'bg-[#4CC9F0] text-white' : 'text-[#635D80]');
+      arBtn.className = 'px-3.5 py-1.5 rounded-full text-base font-black leading-none transition-colors cursor-pointer ' +
+        (state.language === 'ar' ? 'bg-[#4CC9F0] text-white' : 'text-[#635D80]');
+
+      updateHeaderStats();
+    }
+
+    function setLanguage(lang) {
+      if (state.language === lang) return;
+      state.language = lang;
+      traceIndex = 0;
+      modalIndex = null;
+      saveState();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      closeLetterModal();
+      applyStrings();
+      renderExplore();
+      renderTrace();
+      if (activeTab === 'quiz') nextQuizRound(true);
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      document.getElementById('view-explore').classList.toggle('hidden', tab !== 'explore');
+      document.getElementById('view-trace').classList.toggle('hidden', tab !== 'trace');
+      document.getElementById('view-quiz').classList.toggle('hidden', tab !== 'quiz');
+
+      const styles = {
+        explore: 'bg-[#FF7062] text-white border-b-4 border-[#E04C3D]',
+        trace: 'bg-[#3ED598] text-white border-b-4 border-[#23B278]',
+        quiz: 'bg-[#9B72FF] text-white border-b-4 border-[#7B4FE6]',
+      };
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const t = btn.dataset.tab;
+        btn.className = 'tab-btn press-btn flex-1 py-3 rounded-[22px] flex items-center justify-center gap-1.5 font-black text-base cursor-pointer ' +
+          (t === tab ? styles[t] : 'text-[#635D80]');
+      });
+
+      if (tab === 'explore') renderExplore();
+      if (tab === 'trace') renderTrace();
+      if (tab === 'quiz') {
+        if (!quizRound) nextQuizRound(true);
+        else speakQuizPrompt();
+      }
+    }
+
+    function renderExplore() {
+      const grid = document.getElementById('explore-grid');
+      const list = getLetters();
+      const explored = state.language === 'ar' ? state.exploredAr : state.exploredEn;
+      grid.dir = state.language === 'ar' ? 'rtl' : 'ltr';
+      grid.innerHTML = '';
+      list.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        const isDone = explored.includes(item.id);
+        btn.className = 'playful-card relative rounded-[26px] border-[3px] border-b-[6px] py-3.5 px-2 flex flex-col items-center justify-center min-h-[124px] cursor-pointer';
+        btn.style.backgroundColor = item.tint;
+        btn.style.borderColor = item.color;
+        btn.onclick = () => openLetterModal(idx);
+        btn.innerHTML = `
+          ${isDone ? '<span class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-[#FFC93C] border-2 border-white text-xs font-black flex items-center justify-center">★</span>' : ''}
+          <span class="text-4xl font-black leading-none" style="color:${item.color}">${item.display}</span>
+          <span class="text-3xl my-1">${item.emoji}</span>
+          <span class="text-xs font-extrabold text-[#2E294E] truncate max-w-full">${item.word}</span>
+        `;
+        grid.appendChild(btn);
+      });
+    }
+
+    function openLetterModal(idx) {
+      modalIndex = idx;
+      const list = getLetters();
+      const item = list[idx];
+      markExplored(item.id);
+      renderExplore();
+
+      const card = document.getElementById('letter-modal-card');
+      card.style.backgroundColor = item.tint;
+      card.style.borderColor = item.color;
+      const letterEl = document.getElementById('modal-letter');
+      letterEl.textContent = item.display;
+      letterEl.style.color = item.color;
+      document.getElementById('modal-emoji').textContent = item.emoji;
+      document.getElementById('modal-word').textContent = item.word;
+      document.getElementById('modal-hear-btn').style.backgroundColor = item.color;
+
+      const vowelsWrap = document.getElementById('modal-vowels-wrap');
+      const vowelsRow = document.getElementById('modal-vowels-row');
+      if (item.vowels) {
+        vowelsWrap.classList.remove('hidden');
+        vowelsRow.innerHTML = '';
+        item.vowels.forEach(v => {
+          const vb = document.createElement('button');
+          vb.className = 'press-btn bg-white rounded-2xl border-[3px] py-2 px-1 flex flex-col items-center justify-center shadow-sm cursor-pointer';
+          vb.style.borderColor = v.color;
+          vb.onclick = () => speak(v.speak, 'ar');
+          vb.innerHTML = `
+            <span class="text-3xl font-extrabold leading-tight" style="color:${v.color}">${v.syllable}</span>
+            <span class="text-xs font-extrabold text-[#635D80]">${state.language === 'ar' ? v.labelAr : v.labelEn}</span>
+          `;
+          vowelsRow.appendChild(vb);
+        });
+      } else {
+        vowelsWrap.classList.add('hidden');
+      }
+
+      document.getElementById('letter-modal').classList.remove('hidden');
+      speak(item.speakWord, item.lang);
+    }
+
+    function closeLetterModal() {
+      document.getElementById('letter-modal').classList.add('hidden');
+      modalIndex = null;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function speakModalLetter() {
+      if (modalIndex === null) return;
+      const item = getLetters()[modalIndex];
+      speak(item.speakWord, item.lang);
+    }
+
+    function stepModalLetter(delta) {
+      if (modalIndex === null) return;
+      const list = getLetters();
+      openLetterModal((modalIndex + delta + list.length) % list.length);
+    }
+
+    function traceFromModal() {
+      if (modalIndex === null) return;
+      traceIndex = modalIndex;
+      closeLetterModal();
+      switchTab('trace');
+    }
+
+    // TRACE
+    function renderSwatches() {
+      const wrap = document.getElementById('trace-swatches');
+      wrap.innerHTML = '';
+      TRACE_COLORS.forEach(color => {
+        const b = document.createElement('button');
+        const active = color === brushColor;
+        b.className = 'w-9 h-9 rounded-full transition-transform cursor-pointer ' + (active ? 'ring-[3px] ring-[#2E294E] scale-110' : '');
+        b.style.backgroundColor = color;
+        b.onclick = () => { brushColor = color; renderSwatches(); };
+        wrap.appendChild(b);
+      });
+    }
+
+    function renderTrace() {
+      const list = getLetters();
+      const item = list[traceIndex % list.length];
+      const traced = state.language === 'ar' ? state.tracedAr : state.tracedEn;
+      document.getElementById('trace-emoji').textContent = item.emoji;
+      const label = document.getElementById('trace-letter-label');
+      label.textContent = item.display;
+      label.style.color = item.color;
+      document.getElementById('trace-done-star').classList.toggle('hidden', !traced.includes(item.id));
+      document.getElementById('trace-canvas-wrap').style.borderColor = item.color;
+
+      const guide = document.getElementById('trace-guide-text');
+      guide.textContent = item.traceChar;
+      guide.setAttribute('fill', item.tint);
+      guide.setAttribute('stroke', item.color);
+      guide.setAttribute('y', state.language === 'ar' ? '208' : '232');
+      guide.setAttribute('font-size', state.language === 'ar' ? '195' : '220');
+
+      const g = document.getElementById('trace-strokes');
+      g.innerHTML = '';
+      strokes.forEach(st => {
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', st.d);
+        p.setAttribute('stroke', st.color);
+        p.setAttribute('stroke-width', '24');
+        p.setAttribute('stroke-linecap', 'round');
+        p.setAttribute('stroke-linejoin', 'round');
+        p.setAttribute('fill', 'none');
+        g.appendChild(p);
+      });
+      renderSwatches();
+    }
+
+    function traceClear() {
+      strokes = [];
+      activePath = '';
+      document.getElementById('trace-active-path').setAttribute('d', '');
+      document.getElementById('trace-celebrate').classList.add('hidden');
+      renderTrace();
+    }
+
+    function traceUndo() {
+      strokes.pop();
+      document.getElementById('trace-celebrate').classList.add('hidden');
+      renderTrace();
+    }
+
+    function traceStep(delta) {
+      const list = getLetters();
+      traceIndex = (traceIndex + delta + list.length) % list.length;
+      traceClear();
+      speak(list[traceIndex].speakName, state.language);
+    }
+
+    function speakCurrentTrace() {
+      const item = getLetters()[traceIndex % getLetters().length];
+      speak(item.speakWord, state.language);
+    }
+
+    function traceComplete() {
+      const item = getLetters()[traceIndex % getLetters().length];
+      markTraced(item.id);
+      document.getElementById('trace-celebrate').classList.remove('hidden');
+      document.getElementById('trace-canvas-wrap').style.borderColor = '#FFC93C';
+      document.getElementById('trace-done-star').classList.remove('hidden');
+      speak(`${STRINGS[state.language].tracedPraise} ${item.speakName}`, state.language, 1.15);
+    }
+
+    const svgEl = document.getElementById('trace-svg');
+    const activePathEl = document.getElementById('trace-active-path');
+    function getSvgPoint(e) {
+      const rect = svgEl.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * 320,
+        y: ((e.clientY - rect.top) / rect.height) * 320
+      };
+    }
+    svgEl.addEventListener('pointerdown', (e) => {
+      svgEl.setPointerCapture(e.pointerId);
+      isDrawing = true;
+      const pt = getSvgPoint(e);
+      activePath = `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
+      activePathEl.setAttribute('stroke', brushColor);
+      activePathEl.setAttribute('d', activePath);
+    });
+    svgEl.addEventListener('pointermove', (e) => {
+      if (!isDrawing) return;
+      const pt = getSvgPoint(e);
+      activePath += ` L ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
+      activePathEl.setAttribute('d', activePath);
+    });
+    function endStroke() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      if (activePath) strokes.push({ color: brushColor, d: activePath });
+      activePath = '';
+      activePathEl.setAttribute('d', '');
+      renderTrace();
+    }
+    svgEl.addEventListener('pointerup', endStroke);
+    svgEl.addEventListener('pointercancel', endStroke);
+
+    // QUIZ
+    function nextQuizRound(silent = false) {
+      const list = getLetters();
+      const prevId = quizRound ? quizRound.target.id : null;
+      const pool = list.filter(l => l.id !== prevId);
+      const target = pool[Math.floor(Math.random() * pool.length)];
+      const distractors = [...list].filter(l => l.id !== target.id).sort(() => Math.random() - 0.5).slice(0, 3);
+      const choices = [target, ...distractors].sort(() => Math.random() - 0.5);
+      quizRound = { target, choices };
+      quizStatus = 'idle';
+      renderQuiz();
+      if (!silent) speakQuizPrompt();
+    }
+
+    function speakQuizPrompt() {
+      if (!quizRound) return;
+      speak(`${STRINGS[state.language].quizPrompt} ${quizRound.target.speakName}`, state.language);
+    }
+
+    function renderQuiz() {
+      const s = STRINGS[state.language];
+      document.getElementById('quiz-streak').textContent = quizStreak;
+      const fb = document.getElementById('quiz-feedback');
+      if (quizStatus === 'correct') {
+        fb.className = 'px-5 py-1.5 rounded-full text-base font-extrabold text-[#2E294E] bg-[#E6FAF1] anim-pop';
+        fb.textContent = `🎉 ${s.quizRight} ${quizRound.target.display}!`;
+      } else if (quizStatus === 'wrong') {
+        fb.className = 'px-5 py-1.5 rounded-full text-base font-extrabold text-[#2E294E] bg-[#FFF3D6] anim-pop';
+        fb.textContent = `💛 ${s.quizTryAgain}`;
+      } else {
+        fb.className = 'hidden';
+      }
+
+      const nextBtn = document.getElementById('quiz-next-btn');
+      nextBtn.className = 'press-btn w-full max-w-md rounded-full py-3.5 text-lg font-black border-b-4 cursor-pointer ' +
+        (quizStatus === 'correct'
+          ? 'bg-[#FFC93C] border-[#E5A615] text-[#2E294E]'
+          : 'bg-white border-2 border-[#F2E5CF] text-[#635D80]');
+
+      const grid = document.getElementById('quiz-grid');
+      grid.innerHTML = '';
+      quizRound.choices.forEach(choice => {
+        const isCorrect = quizStatus === 'correct' && choice.id === quizRound.target.id;
+        const btn = document.createElement('button');
+        btn.className = 'playful-card relative rounded-[30px] border-[4px] border-b-[8px] min-h-[140px] flex flex-col items-center justify-center py-3 cursor-pointer ' +
+          (isCorrect ? 'anim-bounce' : '');
+        btn.style.backgroundColor = isCorrect ? '#3ED598' : choice.tint;
+        btn.style.borderColor = isCorrect ? '#23B278' : choice.color;
+        btn.onclick = () => pickQuizChoice(choice, btn);
+        btn.innerHTML = `
+          ${isCorrect ? '<span class="absolute top-2 right-3 text-xl">⭐</span>' : ''}
+          <span class="text-5xl font-black leading-none" style="color:${isCorrect ? '#FFFFFF' : choice.color}">${choice.display}</span>
+          <span class="text-3xl mt-1.5">${choice.emoji}</span>
+        `;
+        grid.appendChild(btn);
+      });
+    }
+
+    function pickQuizChoice(choice, btnEl) {
+      if (quizStatus === 'correct') return;
+      const s = STRINGS[state.language];
+      if (choice.id === quizRound.target.id) {
+        quizStatus = 'correct';
+        quizStreak += 1;
+        markExplored(choice.id);
+        renderQuiz();
+        speak(`${s.quizRight} ${choice.speakName}! ${choice.word}`, state.language, 1.15);
+      } else {
+        quizStatus = 'wrong';
+        renderQuiz();
+        btnEl.classList.add('anim-shake');
+        speak(s.quizTryAgain, state.language);
+      }
+    }
+
+    // HOLD-TO-OPEN SETTINGS (Toddler-safe parent gate)
+    const settingsBtn = document.getElementById('settings-btn');
+    const holdFill = document.getElementById('settings-hold-fill');
+    let holdTimer = null;
+    let hintTimer = null;
+
+    function startHold(e) {
+      e.preventDefault();
+      holdFill.classList.add('holding');
+      holdFill.style.width = '100%';
+      holdTimer = setTimeout(() => {
+        cancelHold();
+        openSettings();
+      }, 1200);
+    }
+    function cancelHold(showHint) {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      holdFill.classList.remove('holding');
+      holdFill.style.width = '0%';
+      if (showHint) {
+        const hint = document.getElementById('hold-hint');
+        hint.classList.remove('hidden');
+        if (hintTimer) clearTimeout(hintTimer);
+        hintTimer = setTimeout(() => hint.classList.add('hidden'), 1800);
+      }
+    }
+    settingsBtn.addEventListener('pointerdown', startHold);
+    settingsBtn.addEventListener('pointerup', () => cancelHold(true));
+    settingsBtn.addEventListener('pointerleave', () => cancelHold(false));
+    settingsBtn.addEventListener('pointercancel', () => cancelHold(false));
+
+    function openSettings() {
+      document.getElementById('toggle-sound').checked = state.soundEnabled;
+      document.getElementById('toggle-slow').checked = state.slowSpeech;
+      updateHeaderStats();
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+    function closeSettings() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+    function toggleSound(val) { state.soundEnabled = val; saveState(); }
+    function toggleSlow(val) { state.slowSpeech = val; saveState(); }
+    function resetProgress() {
+      state.exploredEn = []; state.exploredAr = [];
+      state.tracedEn = []; state.tracedAr = [];
+      saveState();
+      updateHeaderStats();
+      renderExplore();
+      renderTrace();
+      const lbl = document.getElementById('settings-reset-label');
+      lbl.textContent = STRINGS[state.language].resetDone;
+      setTimeout(() => { lbl.textContent = STRINGS[state.language].reset; }, 1800);
+    }
+
+    // Close modals on backdrop click
+    document.getElementById('letter-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'letter-modal') closeLetterModal();
+    });
+    document.getElementById('settings-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'settings-modal') closeSettings();
+    });
+
+    // Init
+    applyStrings();
+    switchTab('explore');
+  </script>
+</body>
+</html>
