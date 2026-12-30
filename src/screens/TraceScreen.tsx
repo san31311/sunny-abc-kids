@@ -11,7 +11,12 @@ import {
 import Svg, { Path, Text as SvgText } from 'react-native-svg';
 import { UI_STRINGS } from '../data/alphabet';
 import { successHaptic, tapHaptic } from '../services/haptics';
-import { speakText } from '../services/speech';
+import {
+  getLetterClipId,
+  getLetterWordClipId,
+  getPhraseClipId,
+  playClips,
+} from '../services/speech';
 import { Colors, Radii, TraceColors } from '../theme/colors';
 import { Language, LetterItem } from '../types';
 
@@ -112,23 +117,31 @@ export function TraceScreen({
     const wrapped = (nextIdx + letters.length) % letters.length;
     clearCanvas();
     onChangeIndex(wrapped);
-    speakText(letters[wrapped].speakName, {
-      language,
-      enabled: soundEnabled,
-      slow: slowSpeech,
-    });
+    playClips(
+      [getLetterClipId(letters[wrapped])],
+      {
+        language,
+        enabled: soundEnabled,
+        slow: slowSpeech,
+      },
+      letters[wrapped].speakName
+    );
   };
 
   const handleDone = () => {
     successHaptic();
     onMarkTraced(letter.id);
     setCelebrating(true);
-    speakText(`${strings.tracedPraise} ${letter.speakName}`, {
-      language,
-      enabled: soundEnabled,
-      slow: slowSpeech,
-      pitch: 1.15,
-    });
+    playClips(
+      [getPhraseClipId(language, 'trace_praise'), getLetterClipId(letter)],
+      {
+        language,
+        enabled: soundEnabled,
+        slow: slowSpeech,
+        pitch: 1.15,
+      },
+      `${strings.tracedPraise} ${letter.speakName}`
+    );
   };
 
   return (
@@ -149,11 +162,15 @@ export function TraceScreen({
         <Pressable
           onPress={() => {
             tapHaptic();
-            speakText(letter.speakWord, {
-              language,
-              enabled: soundEnabled,
-              slow: slowSpeech,
-            });
+            playClips(
+              [getLetterWordClipId(letter)],
+              {
+                language,
+                enabled: soundEnabled,
+                slow: slowSpeech,
+              },
+              letter.speakWord
+            );
           }}
           style={styles.headerCenter}
         >

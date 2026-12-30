@@ -410,6 +410,80 @@
       return state.language === 'ar' ? ARABIC : ENGLISH;
     }
 
+    const AR_ORDER = 'أبتثجحخدذرزسشصضطظعغفقكلمنهوي';
+    let activeAudio = null;
+    let audioToken = 0;
+
+    function getLetterClipId(item) {
+      if (item.lang === 'en') return `en_letter_${item.traceChar.toLowerCase()}`;
+      const idx = AR_ORDER.indexOf(item.traceChar);
+      return `ar_letter_${String(Math.max(0, idx)).padStart(2, '0')}`;
+    }
+    function getLetterWordClipId(item) {
+      if (item.lang === 'en') return `en_word_${item.traceChar.toLowerCase()}`;
+      const idx = AR_ORDER.indexOf(item.traceChar);
+      return `ar_word_${String(Math.max(0, idx)).padStart(2, '0')}`;
+    }
+    function getVowelClipId(item, vowelIndex) {
+      const idx = AR_ORDER.indexOf(item.traceChar);
+      const vid = ['fatha', 'kasra', 'damma'][vowelIndex] || 'fatha';
+      return `ar_vowel_${String(Math.max(0, idx)).padStart(2, '0')}_${vid}`;
+    }
+    function getPhraseClipId(lang, phrase) {
+      return `${lang}_${phrase}`;
+    }
+
+    function stopAudio() {
+      audioToken += 1;
+      if (activeAudio) {
+        try { activeAudio.pause(); activeAudio.src = ''; } catch {}
+        activeAudio = null;
+      }
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch {}
+      }
+    }
+
+    function playSingleClip(clipId, rate, token) {
+      return new Promise((resolve) => {
+        if (token !== audioToken) return resolve(false);
+        const audio = new Audio(`./audio/${clipId}.mp3`);
+        audio.playbackRate = rate;
+        activeAudio = audio;
+        let done = false;
+        const finish = (ok) => {
+          if (done) return;
+          done = true;
+          if (activeAudio === audio) activeAudio = null;
+          resolve(ok);
+        };
+        audio.addEventListener('ended', () => finish(true), { once: true });
+        audio.addEventListener('error', () => finish(false), { once: true });
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => finish(false));
+        }
+      });
+    }
+
+    async function playClips(clipIds, fallbackText, langOverride) {
+      if (!state.soundEnabled || !clipIds || clipIds.length === 0) return;
+      stopAudio();
+      const token = audioToken;
+      const rate = state.slowSpeech ? 0.9 : 1.02;
+      let playedAny = false;
+      for (const id of clipIds) {
+        if (token !== audioToken) return;
+        const ok = await playSingleClip(id, rate, token);
+        if (ok) {
+          playedAny = true;
+        } else if (!playedAny && fallbackText) {
+          speak(fallbackText, langOverride);
+          return;
+        }
+      }
+    }
+
     function speak(text, langOverride, pitch = 1.08) {
       if (!state.soundEnabled || !text || !('speechSynthesis' in window)) return;
       try {
@@ -572,11 +646,11 @@
       if (item.vowels) {
         vowelsWrap.classList.remove('hidden');
         vowelsRow.innerHTML = '';
-        item.vowels.forEach(v => {
+        item.vowels.forEach((v, vIdx) => {
           const vb = document.createElement('button');
           vb.className = 'press-btn bg-white rounded-2xl border-[3px] py-2 px-1 flex flex-col items-center justify-center shadow-sm cursor-pointer';
           vb.style.borderColor = v.color;
-          vb.onclick = () => speak(v.speak, 'ar');
+          vb.onclick = () => playClips([getVowelClipId(item, vIdx)], v.speak, 'ar');
           vb.innerHTML = `
             <span class="text-3xl font-extrabold leading-tight" style="color:${v.color}">${v.syllable}</span>
             <span class="text-xs font-extrabold text-[#635D80]">${state.language === 'ar' ? v.labelAr : v.labelEn}</span>
@@ -588,19 +662,19 @@
       }
 
       document.getElementById('letter-modal').classList.remove('hidden');
-      speak(item.speakWord, item.lang);
+      playClips([getLetterWordClipId(item)], item.speakWord, item.lang);
     }
 
     function closeLetterModal() {
       document.getElementById('letter-modal').classList.add('hidden');
       modalIndex = null;
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      stopAudio();
     }
 
     function speakModalLetter() {
       if (modalIndex === null) return;
       const item = getLetters()[modalIndex];
-      speak(item.speakWord, item.lang);
+      playClips([getLetterWordClipId(item)], item.speakWord, item.lang);
     }
 
     function stepModalLetter(delta) {
@@ -681,12 +755,12 @@
       const list = getLetters();
       traceIndex = (traceIndex + delta + list.length) % list.length;
       traceClear();
-      speak(list[traceIndex].speakName, state.language);
+      playClips([getLetterClipId(list[traceIndex])], list[traceIndex].speakName, state.language);
     }
 
     function speakCurrentTrace() {
       const item = getLetters()[traceIndex % getLetters().length];
-      speak(item.speakWord, state.language);
+      playClips([getLetterWordClipId(item)], item.speakWord, state.language);
     }
 
     function traceComplete() {
@@ -695,7 +769,11 @@
       document.getElementById('trace-celebrate').classList.remove('hidden');
       document.getElementById('trace-canvas-wrap').style.borderColor = '#FFC93C';
       document.getElementById('trace-done-star').classList.remove('hidden');
-      speak(`${STRINGS[state.language].tracedPraise} ${item.speakName}`, state.language, 1.15);
+      playClips(
+        [getPhraseClipId(state.language, 'trace_praise'), getLetterClipId(item)],
+        `${STRINGS[state.language].tracedPraise} ${item.speakName}`,
+        state.language
+      );
     }
 
     const svgEl = document.getElementById('trace-svg');
@@ -748,7 +826,11 @@
 
     function speakQuizPrompt() {
       if (!quizRound) return;
-      speak(`${STRINGS[state.language].quizPrompt} ${quizRound.target.speakName}`, state.language);
+      playClips(
+        [getPhraseClipId(state.language, 'quiz_find'), getLetterClipId(quizRound.target)],
+        `${STRINGS[state.language].quizPrompt} ${quizRound.target.speakName}`,
+        state.language
+      );
     }
 
     function renderQuiz() {
@@ -798,12 +880,20 @@
         quizStreak += 1;
         markExplored(choice.id);
         renderQuiz();
-        speak(`${s.quizRight} ${choice.speakName}! ${choice.word}`, state.language, 1.15);
+        playClips(
+          [getPhraseClipId(state.language, 'quiz_right'), getLetterWordClipId(choice)],
+          `${s.quizRight} ${choice.speakName}! ${choice.word}`,
+          state.language
+        );
       } else {
         quizStatus = 'wrong';
         renderQuiz();
         btnEl.classList.add('anim-shake');
-        speak(s.quizTryAgain, state.language);
+        playClips(
+          [getPhraseClipId(state.language, 'quiz_try')],
+          s.quizTryAgain,
+          state.language
+        );
       }
     }
 

@@ -8,7 +8,12 @@ import {
 } from 'react-native';
 import { UI_STRINGS } from '../data/alphabet';
 import { gentleHaptic, successHaptic, tapHaptic } from '../services/haptics';
-import { speakText } from '../services/speech';
+import {
+  getLetterClipId,
+  getLetterWordClipId,
+  getPhraseClipId,
+  playClips,
+} from '../services/speech';
 import { Colors, Radii } from '../theme/colors';
 import { Language, LetterItem } from '../types';
 
@@ -61,11 +66,15 @@ export function QuizScreen({
 
   const speakPrompt = useCallback(
     (target: LetterItem) => {
-      speakText(`${strings.quizFindPrompt} ${target.speakName}`, {
-        language,
-        enabled: soundEnabled,
-        slow: slowSpeech,
-      });
+      playClips(
+        [getPhraseClipId(language, 'quiz_find'), getLetterClipId(target)],
+        {
+          language,
+          enabled: soundEnabled,
+          slow: slowSpeech,
+        },
+        `${strings.quizFindPrompt} ${target.speakName}`
+      );
     },
     [language, soundEnabled, slowSpeech, strings.quizFindPrompt]
   );
@@ -109,12 +118,16 @@ export function QuizScreen({
           useNativeDriver: true,
         }),
       ]).start();
-      speakText(`${strings.quizRight} ${choice.speakName}! ${choice.word}`, {
-        language,
-        enabled: soundEnabled,
-        slow: slowSpeech,
-        pitch: 1.15,
-      });
+      playClips(
+        [getPhraseClipId(language, 'quiz_right'), getLetterWordClipId(choice)],
+        {
+          language,
+          enabled: soundEnabled,
+          slow: slowSpeech,
+          pitch: 1.15,
+        },
+        `${strings.quizRight} ${choice.speakName}! ${choice.word}`
+      );
     } else {
       setStatus('wrong');
       gentleHaptic();
@@ -124,11 +137,15 @@ export function QuizScreen({
         Animated.timing(shakeAnim, { toValue: 5, duration: 55, useNativeDriver: true }),
         Animated.timing(shakeAnim, { toValue: 0, duration: 55, useNativeDriver: true }),
       ]).start();
-      speakText(strings.quizTryAgain, {
-        language,
-        enabled: soundEnabled,
-        slow: slowSpeech,
-      });
+      playClips(
+        [getPhraseClipId(language, 'quiz_try')],
+        {
+          language,
+          enabled: soundEnabled,
+          slow: slowSpeech,
+        },
+        strings.quizTryAgain
+      );
     }
   };
 

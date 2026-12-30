@@ -10,7 +10,11 @@ import {
 } from 'react-native';
 import { UI_STRINGS } from '../data/alphabet';
 import { tapHaptic } from '../services/haptics';
-import { speakText } from '../services/speech';
+import {
+  getLetterWordClipId,
+  getVowelClipId,
+  playClips,
+} from '../services/speech';
 import { Colors, Radii } from '../theme/colors';
 import { Language, LetterItem } from '../types';
 
@@ -49,17 +53,21 @@ export function AlphabetCardModal({
         tension: 90,
         useNativeDriver: true,
       }).start();
-      speakText(letter.speakWord, {
-        language: letter.language,
-        enabled: soundEnabled,
-        slow: slowSpeech,
-      });
+      playClips(
+        [getLetterWordClipId(letter)],
+        {
+          language: letter.language,
+          enabled: soundEnabled,
+          slow: slowSpeech,
+        },
+        letter.speakWord
+      );
     }
   }, [visible, letter?.id]);
 
   if (!letter) return null;
 
-  const pulseAndSpeak = (text: string) => {
+  const pulseAndPlay = (clipId: string, fallbackText: string) => {
     tapHaptic();
     Animated.sequence([
       Animated.timing(bounce, {
@@ -73,11 +81,15 @@ export function AlphabetCardModal({
         useNativeDriver: true,
       }),
     ]).start();
-    speakText(text, {
-      language: letter.language,
-      enabled: soundEnabled,
-      slow: slowSpeech,
-    });
+    playClips(
+      [clipId],
+      {
+        language: letter.language,
+        enabled: soundEnabled,
+        slow: slowSpeech,
+      },
+      fallbackText
+    );
   };
 
   return (
@@ -115,7 +127,9 @@ export function AlphabetCardModal({
           >
             {/* Giant Tappable Letter */}
             <Pressable
-              onPress={() => pulseAndSpeak(letter.speakWord)}
+              onPress={() =>
+                pulseAndPlay(getLetterWordClipId(letter), letter.speakWord)
+              }
               style={({ pressed }) => [
                 styles.heroArea,
                 pressed && { transform: [{ scale: 0.96 }] },
@@ -132,7 +146,9 @@ export function AlphabetCardModal({
 
             {/* Primary Hear Button */}
             <Pressable
-              onPress={() => pulseAndSpeak(letter.speakWord)}
+              onPress={() =>
+                pulseAndPlay(getLetterWordClipId(letter), letter.speakWord)
+              }
               style={({ pressed }) => [
                 styles.hearBtn,
                 { backgroundColor: letter.color },
@@ -151,7 +167,9 @@ export function AlphabetCardModal({
                   {letter.vowels.map((v) => (
                     <Pressable
                       key={v.id}
-                      onPress={() => pulseAndSpeak(v.speakText)}
+                      onPress={() =>
+                        pulseAndPlay(getVowelClipId(letter, v), v.speakText)
+                      }
                       style={({ pressed }) => [
                         styles.vowelPill,
                         { borderColor: v.color },
